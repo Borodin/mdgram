@@ -44,6 +44,21 @@ mdgramRich("$e^{i\\pi");
 
 Use `sendRichMessage` / `sendRichMessageDraft` to send Rich HTML to Telegram.
 
+#### `paragraphMode: "br"` — workaround for clients without `<p>` margins
+
+Some Telegram clients currently render `<p>` without vertical margins, so adjacent
+paragraphs visually merge. Until the client fix rolls out, you can opt into a
+`<br><br>`-based layout that looks identical on all clients:
+
+```ts
+mdgramRich("First.\n\nSecond.", { paragraphMode: "br" });
+// "First.<br><br>Second."  (default "p" mode: "<p>First.</p>\n<p>Second.</p>")
+```
+
+`<br><br>` is inserted only between adjacent paragraphs; boundaries with block
+elements (headings, lists, tables, etc.) are left as is. The default `"p"` mode
+follows the Rich HTML spec.
+
 ## Supported formatting
 
 ### `mdgram` — classic Telegram HTML

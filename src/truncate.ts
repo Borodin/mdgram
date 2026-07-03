@@ -33,6 +33,9 @@ export function textLength(html: string): number {
   return len;
 }
 
+// Void elements have no closing tag even when written without a trailing "/>"
+const VOID_TAGS = new Set(["br", "hr", "img", "input"]);
+
 /**
  * Truncates Telegram HTML to fit within `maxLength` visible characters.
  * Appends "…" and properly closes all open tags when truncated.
@@ -57,7 +60,7 @@ export function truncate(html: string, maxLength: number): string {
         tagStack.pop();
       } else if (!tag.endsWith("/>")) {
         const nameMatch = tag.match(/^<([\w-]+)/);
-        if (nameMatch) tagStack.push(nameMatch[1]);
+        if (nameMatch && !VOID_TAGS.has(nameMatch[1])) tagStack.push(nameMatch[1]);
       }
       result += tag;
       i = end + 1;

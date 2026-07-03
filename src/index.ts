@@ -146,6 +146,20 @@ const latexInlineBsHandler = bracketHandler("latex_inline_bs", 70, "\\(", "\\)")
 export interface MdgramOptions {
   /** Maximum visible text length (UTF-16 code units). Use MESSAGE_LIMIT or CAPTION_LIMIT. */
   maxLength?: number;
+  /**
+   * Rich only. How to render top-level paragraphs:
+   * - "p" (default) — <p>…</p> per the Rich HTML spec;
+   * - "br" — no <p> wrappers, adjacent paragraphs joined with <br><br>.
+   *   Workaround for TG clients that render <p> without vertical margins.
+   */
+  paragraphMode?: "p" | "br";
+}
+
+// Only paragraph() emits top-level <p> (blockquotes and loose list items already
+// strip it), and it always terminates with "</p>\n" — so adjacent paragraphs meet
+// exactly as "</p>\n<p>". <p> inside code blocks is escaped and untouched.
+function applyBrParagraphs(html: string): string {
+  return html.replaceAll("</p>\n<p>", "<br><br>").replaceAll("<p>", "").replaceAll("</p>", "");
 }
 
 function parseWith(
@@ -153,6 +167,7 @@ function parseWith(
   handlers: RemendHandler[],
   markdown: string,
   options?: MdgramOptions,
+  postProcess?: (html: string) => string,
 ): string {
   const completed = remend(markdown, {
     katex: false,
@@ -160,7 +175,8 @@ function parseWith(
     linkMode: "text-only",
     handlers,
   });
-  const result = (instance.parse(completed, { async: false }) as string).trimEnd();
+  let result = (instance.parse(completed, { async: false }) as string).trimEnd();
+  if (postProcess) result = postProcess(result);
   return options?.maxLength ? truncate(result, options.maxLength) : result;
 }
 
@@ -174,6 +190,7 @@ export function mdgramRich(markdown: string, options?: MdgramOptions): string {
     [spoilerHandler, highlightHandler, latexBlockHandler, latexInlineHandler, latexInlineBsHandler],
     latexBlockBsHandler.handle(markdown),
     options,
+    options?.paragraphMode === "br" ? applyBrParagraphs : undefined,
   );
 }
 

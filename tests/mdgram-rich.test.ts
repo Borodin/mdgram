@@ -879,3 +879,77 @@ describe("mdgramRich vs mdgram differences", () => {
     expect(mdgram("<u>text</u>")).toBe("&lt;u&gt;text&lt;/u&gt;");
   });
 });
+
+describe("paragraphMode: br", () => {
+  const br = { paragraphMode: "br" as const };
+
+  it("adjacent paragraphs joined with <br><br>", () => {
+    expect(mdgramRich("First.\n\nSecond.", br)).toBe("First.<br><br>Second.");
+  });
+
+  it("three paragraphs", () => {
+    expect(mdgramRich("A.\n\nB.\n\nC.", br)).toBe("A.<br><br>B.<br><br>C.");
+  });
+
+  it("single paragraph has no wrapper and no <br>", () => {
+    expect(mdgramRich("Only.", br)).toBe("Only.");
+  });
+
+  it("paragraph + block element: no <br> at the boundary", () => {
+    expect(mdgramRich("Text.\n\n### Head", br)).toBe("Text.\n<h3>Head</h3>");
+  });
+
+  it("block element + paragraph: no <br> at the boundary", () => {
+    expect(mdgramRich("### Head\n\nText.", br)).toBe("<h3>Head</h3>\nText.");
+  });
+
+  it("inline formatting preserved", () => {
+    expect(mdgramRich("**b**\n\n*i*", br)).toBe("<b>b</b><br><br><i>i</i>");
+  });
+
+  it("blockquote internals unchanged", () => {
+    expect(mdgramRich("> a\n>\n> b", br)).toBe("<blockquote>a<br>b</blockquote>");
+  });
+
+  it("loose list items unchanged", () => {
+    expect(mdgramRich("- **A**\n\n- **B**", br)).toBe(
+      "<ul>\n<li><b>A</b></li>\n<li><b>B</b></li>\n</ul>",
+    );
+  });
+
+  it("standalone image unchanged", () => {
+    expect(mdgramRich("Text\n\n![x](https://e.com/i.png)", br)).toBe(
+      'Text\n<img src="https://e.com/i.png"/>',
+    );
+  });
+
+  it("escaped <p> in code blocks untouched", () => {
+    expect(mdgramRich("```\n<p>x</p>\n```", br)).toBe("<pre>&lt;p&gt;x&lt;/p&gt;</pre>");
+  });
+
+  it('explicit "p" mode matches default', () => {
+    const input = "First.\n\nSecond.";
+    expect(mdgramRich(input, { paragraphMode: "p" })).toBe(mdgramRich(input));
+  });
+
+  it("classic mdgram ignores the option", () => {
+    expect(mdgram("First.\n\nSecond.", br)).toBe(mdgram("First.\n\nSecond."));
+  });
+
+  it("streaming: every prefix is valid rich HTML without <p>", () => {
+    const input = "First paragraph.\n\nSecond **bold** one.\n\n- item\n\nThird.";
+    for (let i = 1; i <= input.length; i++) {
+      const html = mdgramRich(input.slice(0, i), br);
+      assertValidRichHtml(html);
+      expect(html, `<p> leaked at char ${i}: ${JSON.stringify(html)}`).not.toContain("<p>");
+    }
+  });
+
+  it("br mode with maxLength truncates without unclosed tags", () => {
+    const input = "First paragraph here.\n\nSecond **bold** paragraph.\n\nThird one.";
+    const html = mdgramRich(input, { ...br, maxLength: 30 });
+    assertValidRichHtml(html);
+    expect(html).not.toContain("<p>");
+    expect(html.endsWith("…") || html.endsWith("…</b>")).toBe(true);
+  });
+});
