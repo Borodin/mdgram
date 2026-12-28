@@ -37,6 +37,36 @@ export const highlightExtension: TokenizerExtension & RendererExtension = {
   },
 };
 
+const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+// Two words in a row outside \commands and {groups} are prose: "$TON за 5$" is not a formula.
+const PROSE_RE = /\p{L}{2,}[\s,.;:!?]+\p{L}{2,}/u;
+
+function isProse(content: string): boolean {
+  return PROSE_RE.test(content.replace(/\{[^{}]*\}|\\[a-zA-Z]+/g, "{}"));
+}
+
+/** A "$" opens a formula unless it is glued to a word ("Ca$h") or starts a price ("$100"). */
+export function opensInlineMath(prev: string, next: string): boolean {
+  return !WORD_CHAR_RE.test(prev) && !/^[\d\s$]?$/.test(next);
+}
+
+/** Matches a closed "$formula$" at the start of src; prev is the character before it. */
+export function matchInlineMath(src: string, prev: string): { raw: string; text: string } | null {
+  if (!opensInlineMath(prev, src[1] ?? "")) return null;
+  const match = src.match(/^\$((?:\\[^\n]|[^$\n\\])+)\$/);
+  if (!match) return null;
+  const [raw, text] = match;
+  if (/\s$/.test(text) || isProse(text)) return null;
+  // "$BTC/$ETH" is two tickers, "$n$th" is a formula with a suffix.
+  if (text.length > 1 && WORD_CHAR_RE.test(src[raw.length] ?? "")) return null;
+  return { raw, text };
+}
+
+/** An unclosed formula is completed only on a sign that plain text does not have: "\alpha", "x^2". */
+export function isUnclosedMath(content: string): boolean {
+  return /\\[a-zA-Z]|\^/.test(content) && !content.includes("\n") && !isProse(content);
+}
+
 export const latexInlineExtension: TokenizerExtension & RendererExtension = {
   name: "latex_inline",
   level: "inline",
@@ -45,11 +75,10 @@ export const latexInlineExtension: TokenizerExtension & RendererExtension = {
     while (i !== -1 && src[i + 1] === "$") i = src.indexOf("$", i + 2);
     return i === -1 ? undefined : i;
   },
-  tokenizer(src: string) {
-    if (src.startsWith("$$")) return undefined;
-    // Content must start with non-digit, non-space to avoid matching currency ($100)
-    const match = src.match(/^\$([^$\n\d\s][^$\n]*)\$/);
-    if (match) return { type: "latex_inline", raw: match[0], text: match[1] };
+  tokenizer(src: string, tokens) {
+    if (src[0] !== "$") return undefined;
+    const match = matchInlineMath(src, tokens.at(-1)?.raw.slice(-1) ?? "");
+    if (match) return { type: "latex_inline", ...match };
   },
   renderer: inlineMath,
 };

@@ -3,10 +3,13 @@ import remend, { type RemendHandler } from "remend";
 import { spoilerExtension, telegramRenderer } from "./renderer.js";
 import {
   highlightExtension,
+  isUnclosedMath,
   latexBlockBsExtension,
   latexBlockExtension,
   latexInlineBsExtension,
   latexInlineExtension,
+  matchInlineMath,
+  opensInlineMath,
   richRenderer,
 } from "./rich-renderer.js";
 import { truncate } from "./truncate.js";
@@ -111,33 +114,28 @@ const latexInlineHandler: RemendHandler = {
   priority: 72,
   handle(text: string): string {
     const codeRanges = computeCodeRanges(text);
-    let open = false;
     let openPos = -1;
     let i = 0;
     while (i < text.length) {
       if (isInCodeRange(codeRanges, i)) {
         i++;
-        continue;
-      }
-      if (text[i] === "$" && text[i + 1] === "$") {
+      } else if (text[i] === "\\" || text.startsWith("$$", i)) {
         i += 2;
-        continue;
-      }
-      if (text[i] === "$") {
-        if (!open) {
-          open = true;
-          openPos = i;
-        } else {
-          open = false;
+      } else if (text[i] === "$") {
+        const prev = text[i - 1] ?? "";
+        const closed = matchInlineMath(text.slice(i), prev);
+        if (closed) {
+          i += closed.raw.length;
           openPos = -1;
+        } else {
+          openPos = opensInlineMath(prev, text[i + 1] ?? "") ? i : -1;
+          i++;
         }
+      } else {
+        i++;
       }
-      i++;
     }
-    if (!open || openPos === -1) return text;
-    // $100, $1.50 etc. are prices — skip if content starts with digit or whitespace
-    if (/[\d\s]/.test(text[openPos + 1] ?? "")) return text;
-    return `${text}$`;
+    return openPos !== -1 && isUnclosedMath(text.slice(openPos + 1)) ? `${text.trimEnd()}$` : text;
   },
 };
 const latexBlockBsHandler = bracketHandler("latex_block_bs", 71, "\\[", "\\]");

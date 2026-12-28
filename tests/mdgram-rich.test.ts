@@ -448,6 +448,86 @@ const cases: TestCase[] = [
     expected: "<p><tg-math>x^2</tg-math></p>",
   },
   { name: "dollar in text no closing", input: "price $100", expected: "<p>price $100</p>" },
+  {
+    name: "plain dollar: inside a word",
+    input: "Merry Ca$hmas начнётся 28 декабря",
+    expected: "<p>Merry Ca$hmas начнётся 28 декабря</p>",
+  },
+  {
+    name: "plain dollar: inside a name",
+    input: "A$AP Rocky",
+    expected: "<p>A$AP Rocky</p>",
+  },
+  {
+    name: "plain dollar: inside words twice",
+    input: "Ca$hmas и снова Ca$hmas",
+    expected: "<p>Ca$hmas и снова Ca$hmas</p>",
+  },
+  {
+    name: "plain dollar: one ticker",
+    input: "Купи $TON сегодня",
+    expected: "<p>Купи $TON сегодня</p>",
+  },
+  {
+    name: "plain dollar: one ticker at the end",
+    input: "Купи $TON",
+    expected: "<p>Купи $TON</p>",
+  },
+  {
+    name: "plain dollar: two tickers",
+    input: "$BTC и $ETH растут",
+    expected: "<p>$BTC и $ETH растут</p>",
+  },
+  {
+    name: "plain dollar: tickers with a slash",
+    input: "Пара $BTC/$ETH",
+    expected: "<p>Пара $BTC/$ETH</p>",
+  },
+  {
+    name: "plain dollar: ticker pair with an underscore",
+    input: "Пара $BTC_USDT",
+    expected: "<p>Пара $BTC_USDT</p>",
+  },
+  {
+    name: "plain dollar: ticker with an equals sign",
+    input: "Курс $TON = 5 долларов",
+    expected: "<p>Курс $TON = 5 долларов</p>",
+  },
+  {
+    name: "plain dollar: ticker and a price",
+    input: "Купи $TON за 5$",
+    expected: "<p>Купи $TON за 5$</p>",
+  },
+  {
+    name: "plain dollar: prices",
+    input: "BTC стоит $100, а ETH — 5$",
+    expected: "<p>BTC стоит $100, а ETH — 5$</p>",
+  },
+  {
+    name: "plain dollar: ticker before a new paragraph",
+    input: "Цена $BTC.\n\nВторой абзац",
+    expected: "<p>Цена $BTC.</p>\n<p>Второй абзац</p>",
+  },
+  {
+    name: "latex inline after a plain dollar",
+    input: "Ca$h и $x^2$",
+    expected: "<p>Ca$h и <tg-math>x^2</tg-math></p>",
+  },
+  {
+    name: "latex inline with a suffix",
+    input: "the $n$th item",
+    expected: "<p>the <tg-math>n</tg-math>th item</p>",
+  },
+  {
+    name: "latex inline with words in a text command",
+    input: "$v = \\text{средняя скорость}$",
+    expected: "<p><tg-math>v = \\text{средняя скорость}</tg-math></p>",
+  },
+  {
+    name: "latex inline incomplete command",
+    input: "Угол $\\alpha +  ",
+    expected: "<p>Угол <tg-math>\\alpha +</tg-math></p>",
+  },
 
   // ── LaTeX block $$...$$ ────────────────────────────────────────────────────
   {
